@@ -43,7 +43,8 @@ return new class extends Migration
             $table->uuid('id')->primary();
             $table->foreignUuid('framework_version_id')->constrained('framework_versions')->cascadeOnDelete();
             $table->foreignUuid('framework_domain_id')->nullable()->constrained('framework_domains')->nullOnDelete();
-            $table->foreignUuid('parent_control_id')->nullable()->constrained('controls')->nullOnDelete();
+            // Defer self-FK: Postgres needs the PK unique constraint committed before referencing it.
+            $table->uuid('parent_control_id')->nullable();
             $table->string('reference');
             $table->string('title');
             $table->text('description')->nullable();
@@ -54,6 +55,13 @@ return new class extends Migration
             $table->timestamps();
             $table->softDeletes();
             $table->unique(['framework_version_id', 'reference']);
+        });
+
+        Schema::table('controls', function (Blueprint $table) {
+            $table->foreign('parent_control_id')
+                ->references('id')
+                ->on('controls')
+                ->nullOnDelete();
         });
 
         Schema::create('control_mappings', function (Blueprint $table) {
