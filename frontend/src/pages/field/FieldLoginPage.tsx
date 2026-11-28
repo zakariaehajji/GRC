@@ -7,15 +7,21 @@ import { FieldLangSwitch } from '@/components/field/FieldLangSwitch'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { apiErrorMessage } from '@/lib/errors'
+import { FIELD_TEAM_ACCOUNTS, type DemoAccount } from '@/lib/demoAccounts'
 
 export function FieldLoginPage() {
   const { user, login } = useAuth()
   const { t } = useFieldLocale()
-  const [email, setEmail] = useState('field.pm@grc.local')
-  const [password, setPassword] = useState('ChangeMe!Field123')
+  const [email, setEmail] = useState(FIELD_TEAM_ACCOUNTS[0].email)
+  const [password, setPassword] = useState(FIELD_TEAM_ACCOUNTS[0].password)
   const [submitting, setSubmitting] = useState(false)
 
   if (user) return <Navigate to="/field" replace />
+
+  const applyAccount = (account: DemoAccount) => {
+    setEmail(account.email)
+    setPassword(account.password)
+  }
 
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -64,6 +70,31 @@ export function FieldLoginPage() {
           <Button className="w-full" disabled={submitting}>
             {submitting ? t.signingIn : t.startToday}
           </Button>
+
+          <div className="space-y-2 border-t border-slate-200 pt-3">
+            <p className="text-[11px] font-medium uppercase tracking-wide text-neutral">5 field team</p>
+            {FIELD_TEAM_ACCOUNTS.map((account) => (
+              <button
+                key={account.email}
+                type="button"
+                onClick={() => applyAccount(account)}
+                className={`flex w-full items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-sm transition ${
+                  email === account.email
+                    ? 'border-primary bg-primary/5'
+                    : 'border-slate-200 bg-slate-50 hover:border-primary/40'
+                }`}
+              >
+                <span>
+                  <span className="block font-medium text-slate-900">
+                    {account.label} — {account.role}
+                  </span>
+                  <span className="block text-xs text-neutral">{account.email}</span>
+                </span>
+                <span className="shrink-0 text-xs font-medium text-primary">Use</span>
+              </button>
+            ))}
+            <p className="text-[11px] text-neutral">Password: ChangeMe!Field123</p>
+          </div>
         </form>
 
         <p className="mt-4 text-center text-xs text-slate-400">{t.addToHome}</p>

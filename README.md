@@ -47,6 +47,11 @@ uvicorn app.main:app --reload --port 8100
 | Admin | admin@grc.local | ChangeMe!Admin123 |
 | Consultant | consultant@grc.local | ChangeMe!Consult123 |
 | Viewer | viewer@grc.local | ChangeMe!Viewer123 |
+| Field M1 — Project Manager | field.pm@grc.local | ChangeMe!Field123 |
+| Field M2 — Asset Manager | field.assets@grc.local | ChangeMe!Field123 |
+| Field M3 — Security Auditor | field.auditor@grc.local | ChangeMe!Field123 |
+| Field M4 — Risk Manager | field.risk@grc.local | ChangeMe!Field123 |
+| Field M5 — Compliance Officer | field.compliance@grc.local | ChangeMe!Field123 |
 
 ## Docker
 
