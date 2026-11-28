@@ -1,0 +1,42 @@
+# Dependencies
+**/node_modules/
+**/vendor/
+
+# Environment
+.env
+.env.local
+.env.*.local
+backend/.env
+frontend/.env
+
+# Build
+**/dist/
+**/build/
+backend/public/hot
+backend/public/storage
+backend/storage/*.key
+backend/storage/logs/*
+backend/storage/framework/cache/*
+backend/storage/framework/sessions/*
+backend/storage/framework/views/*
+!backend/storage/logs/.gitignore
+!backend/storage/framework/cache/.gitignore
+!backend/storage/framework/sessions/.gitignore
+!backend/storage/framework/views/.gitignore
+
+# Databases
+*.sqlite
+*.sqlite-journal
+
+# IDE / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Docker / tooling
+.ai/
+*.log
+coverage/
+.phpunit.result.cache
+frontend/tsconfig.tsbuildinfo

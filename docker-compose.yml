@@ -1,0 +1,193 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: grc-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: grc_consultant_os
+      POSTGRES_USER: grc
+      POSTGRES_PASSWORD: grc_secret
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./infra/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U grc -d grc_consultant_os"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: grc-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  minio:
+    image: minio/minio:latest
+    container_name: grc-minio
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: grcminio
+      MINIO_ROOT_PASSWORD: grcminio_secret
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio_data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 10s
+      timeout: 5s
+      retries: 8
+      start_period: 15s
+
+  minio-init:
+    image: minio/mc:latest
+    container_name: grc-minio-init
+    depends_on:
+      minio:
+        condition: service_healthy
+    entrypoint: >
+      /bin/sh -c "
+      until mc alias set local http://minio:9000 grcminio grcminio_secret; do sleep 1; done;
+      mc mb -p local/grc-evidence || true;
+      mc anonymous set none local/grc-evidence;
+      exit 0;
+      "
+
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: grc-mailpit
+    restart: unless-stopped
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: grc-backend
+    restart: unless-stopped
+    working_dir: /var/www/html
+    volumes:
+      - ./backend:/var/www/html
+    environment:
+      APP_NAME: "GRC Consultant OS"
+      APP_ENV: local
+      APP_DEBUG: "true"
+      APP_URL: http://localhost:8080
+      DB_CONNECTION: pgsql
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_DATABASE: grc_consultant_os
+      DB_USERNAME: grc
+      DB_PASSWORD: grc_secret
+      REDIS_HOST: redis
+      CACHE_STORE: redis
+      QUEUE_CONNECTION: redis
+      SESSION_DRIVER: redis
+      FILESYSTEM_DISK: s3
+      EVIDENCE_DISK: s3
+      AWS_ACCESS_KEY_ID: grcminio
+      AWS_SECRET_ACCESS_KEY: grcminio_secret
+      AWS_DEFAULT_REGION: us-east-1
+      AWS_BUCKET: grc-evidence
+      AWS_ENDPOINT: http://minio:9000
+      AWS_PUBLIC_URL: http://localhost:9000
+      AWS_URL: http://localhost:9000
+      AWS_USE_PATH_STYLE_ENDPOINT: "true"
+      MAIL_MAILER: smtp
+      MAIL_HOST: mailpit
+      MAIL_PORT: 1025
+      FRONTEND_URL: http://localhost:5173
+      CORS_ALLOWED_ORIGINS: http://localhost:5173,http://127.0.0.1:5173
+      SANCTUM_STATEFUL_DOMAINS: localhost,localhost:5173,127.0.0.1,127.0.0.1:5173
+      DEMO_ADMIN_PASSWORD: ChangeMe!Admin123
+      DEMO_CONSULTANT_PASSWORD: ChangeMe!Consult123
+      DEMO_VIEWER_PASSWORD: ChangeMe!Viewer123
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(@file_get_contents('http://127.0.0.1:8000/api/v1/health')===false?1:0);"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 90s
+    command: >
+      sh -c "composer install --no-interaction &&
+             php artisan key:generate --force &&
+             php artisan migrate --force &&
+             php artisan db:seed --force &&
+             php artisan serve --host=0.0.0.0 --port=8000"
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: grc-frontend
+    restart: unless-stopped
+    working_dir: /app
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    environment:
+      VITE_API_BASE_URL: http://localhost:8000/api/v1
+    ports:
+      - "5173:5173"
+    depends_on:
+      - backend
+    command: sh -c "npm install && npm run dev -- --host 0.0.0.0 --port 5173"
+
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: grc-nginx
+    restart: unless-stopped
+    ports:
+      - "8080:80"
+    volumes:
+      - ./infra/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - backend
+      - frontend
+
+  ai-service:
+    build:
+      context: ./ai-service
+      dockerfile: Dockerfile
+    container_name: grc-ai-service
+    restart: unless-stopped
+    volumes:
+      - ./ai-service:/app
+    environment:
+      APP_ENV: local
+      INTERNAL_API_TOKEN: change_me_internal_token
+    ports:
+      - "8100:8100"
+    profiles:
+      - ai
+
+volumes:
+  postgres_data:
+  redis_data:
+  minio_data:
